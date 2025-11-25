@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PayPal Store - Multiple Amounts</title>
+    <style>
+        .amounts { margin: 12px 0; }
+        .amounts button { margin: 4px; padding: 8px 12px; }
+        .active { background: #0070ba; color: #fff; border: none; }
+        #selected { margin-left: 8px; font-weight: bold; }
+        #custom-amount { width: 90px; padding: 6px; }
+    </style>
+
+    <script src="https://www.paypal.com/sdk/js?client-id=AWXiLk5YzaHQXWeE7asEGI2j1gCP3gbWw4Kq89QXRl5Lfst4S32h7K46LZuV0bi1r-M38LP_Mkod9K14"></script>
+</head>
+<body>
+
+    <h2>Choose an amount</h2>
+
+    <div class="amounts">
+        <button data-amount="10.00" class="preset active">Pay $10</button>
+        <button data-amount="5.00" class="preset">Pay $5</button>
+        <button data-amount="50.00" class="preset">Pay $50</button>
+        <button data-amount="100.00" class="preset">Pay $100</button>
+
+        <span style="margin-left:16px;">
+            <input id="custom-amount" type="number" min="0.01" step="0.01" placeholder="Custom" />
+            <button id="set-custom">Set</button>
+        </span>
+
+        <span id="selected">Selected: $10.00</span>
+    </div>
+
+    <div id="paypal-button-container"></div>
+
+    <script>
+        // default selected amount
+        let selectedAmount = "10.00";
+
+        // helper to format
+        function fmt(v) {
+            return parseFloat(v || 0).toFixed(2);
+        }
+
+        // wire preset buttons
+        document.querySelectorAll('.preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedAmount = fmt(btn.getAttribute('data-amount'));
+                document.getElementById('selected').textContent = 'Selected: $' + selectedAmount;
+            });
+        });
+
+        // custom amount
+        document.getElementById('set-custom').addEventListener('click', () => {
+            const val = document.getElementById('custom-amount').value;
+            const num = parseFloat(val);
+            if (isNaN(num) || num <= 0) {
+                alert('Enter a valid custom amount greater than 0');
+                return;
+            }
+            // deactivate presets
+            document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+            selectedAmount = fmt(num);
+            document.getElementById('selected').textContent = 'Selected: $' + selectedAmount;
+        });
+
+        // render PayPal button once; createOrder reads selectedAmount at click time
+        paypal.Buttons({
+            onClick: function(data, actions) {
+                // validate before proceed
+                const amt = parseFloat(selectedAmount);
+                if (isNaN(amt) || amt <= 0) {
+                    alert('Please select or enter a valid amount.');
+                    return actions.reject();
+                }
+                return actions.resolve();
+            },
+            createOrder: function(data, actions) {
+                return actions.order.create({
+                    purchase_units: [{
+                        amount: { value: selectedAmount }
+                    }]
+                });
+            },
+            onApprove: function(data, actions) {
+                return actions.order.capture().then(function(details) {
+                    // simple confirmation
+                    const payerName = details.payer && details.payer.name && details.payer.name.given_name ? details.payer.name.given_name : 'Customer';
+                    alert('Transaction completed by ' + payerName + '\nAmount: $' + selectedAmount);
+                    console.log(details);
+                });
+            },
+            onError: function(err) {
+                console.error(err);
+                alert('An error occurred during the transaction.');
+            }
+        }).render('#paypal-button-container');
+    </script>
+
+</body>
+</html>
